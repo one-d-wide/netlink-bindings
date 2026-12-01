@@ -94,6 +94,24 @@ impl NetlinkSocket {
             return Err(io::Error::from_raw_os_error(-res));
         }
 
+        // Disable legacy compatibility mode (only relevant for rtnetlink subsystem)
+        // Otherwise, the kernel may disrespect attributes in certain requests,
+        // notably when dumping ip addresses of a provided interface.
+        if family == libc::NETLINK_ROUTE as u16 {
+            let res = unsafe {
+                libc::setsockopt(
+                    fd.as_raw_fd(),
+                    libc::SOL_NETLINK,
+                    libc::NETLINK_GET_STRICT_CHK,
+                    &1u32 as *const u32 as *const libc::c_void,
+                    4,
+                )
+            };
+            if res < 0 {
+                return Err(io::Error::from_raw_os_error(-res));
+            }
+        }
+
         Self::convert_sock(fd.into())
     }
 
