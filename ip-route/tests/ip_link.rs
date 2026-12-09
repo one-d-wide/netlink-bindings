@@ -270,3 +270,11 @@ fn ip_link_set_bridge_ports() {
     test_mod!("ip link set dev lo master lo");
     test_mod!("ip link set dev lo nomaster");
 }
+
+#[test]
+fn ip_link_vlan() {
+    test_mod!("ip link add dummy_vlan type dummy");
+    test_mod!(
+        "ip link add link dummy_vlan name foo type vlan id 123 reorder_hdr on protocol 802.1ad ingress-qos-map 1:2 loose_binding off mvrp on gvrp off bridge_binding on ingress-qos-map 1:3 egress-qos-map 4:5"
+    );
+}
