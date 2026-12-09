@@ -975,6 +975,10 @@ fn parse_subt(v: &ValSubt, flags: &[&str], s: &mut State<'_>) -> Result<String, 
                 v > 0
             } else if let Ok(v) = tok.parse::<bool>() {
                 v
+            } else if is_true(tok) {
+                true
+            } else if is_false(tok) {
+                false
             } else {
                 bail_static!("Can't parse {tok:?} as {ty}");
             }
