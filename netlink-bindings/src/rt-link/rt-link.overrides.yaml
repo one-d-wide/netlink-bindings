@@ -1,4 +1,20 @@
 definitions:
+  -
+    # Upstream is missing name-only variant
+    _override_entirely: true
+    name: rtext-filter
+    type: flags
+    enum-name:
+    entries:
+      - vf
+      - brvlan
+      - brvlan-compressed
+      - skip-stats
+      - mrp
+      - cfm-config
+      - cfm-status
+      - mst
+      - name-only
   - name: ifla-vxlan-port-range
     type: struct
     members:

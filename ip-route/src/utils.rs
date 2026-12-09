@@ -25,7 +25,11 @@ pub fn get_ifindex(ifname: &[u8]) -> u32 {
     THREAD_SOCKET.with_borrow_mut(|sock| {
         let mut req = rt_link::Request::new().op_getlink_do(&Default::default());
         req.encode()
-            .push_ext_mask(RtextFilter::Vf as u32 | RtextFilter::SkipStats as u32)
+            .push_ext_mask(
+                RtextFilter::Vf as u32
+                    | RtextFilter::SkipStats as u32
+                    | RtextFilter::NameOnly as u32,
+            )
             .push_ifname_bytes(ifname);
 
         let mut res = 0;

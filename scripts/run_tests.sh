@@ -103,6 +103,10 @@ if ! ip link show wg0 &>/dev/null; then
   ip link add dev wg0 type wireguard
 fi
 
+if ip -V | rg -q "iproute2-([0-6]|[0-7]\.[0-1])"; then
+  err="${err}Iproute2 package is older than 7.2. This may cause errors ip-route tests\n"
+fi
+
 rm -rf ./target/bin_dir
 mkdir -p ./target/bin_dir
 
