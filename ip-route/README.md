@@ -26,7 +26,7 @@ right away; omit it, and it'll return a `Request` struct, useful to encode
 additional attributes not present in the CLI.
 
 ```rust
-use ip_route::{ip, ip_dump};
+use ip_route::{ip, ip_dump, ip_one};
 use netlink_socket2::NetlinkSocket;
 use std::net::IpAddr;
 
@@ -45,9 +45,8 @@ let req = ip!("ip link set dev {ifname} up");
 sock.request_ack(&req).unwrap();
 
 // A query with a single reply
-// ip_dump!(sock, ...) simply sends the request
-let mut iter = ip_dump!(sock, "ip link show {ifname}").unwrap();
-let (_header, _attrs) = iter.recv_one().unwrap();
+// ip_one!(sock, ...) simply sends the request
+let (_header, _attrs) = ip_one!(sock, "ip link show {ifname}").unwrap();
 
 // ...with multiple replies
 let mut iter = ip_dump!(sock, "ip link show").unwrap();

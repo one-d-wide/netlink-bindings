@@ -35,17 +35,23 @@ impl Parse for FmtArgs {
         Ok(FmtArgs { sock, fmt, args })
     }
 }
+
 #[proc_macro]
 pub fn ip(input: TokenStream) -> TokenStream {
-    ip_inner(input, false)
+    ip_inner(input, false, false)
+}
+
+#[proc_macro]
+pub fn ip_one(input: TokenStream) -> TokenStream {
+    ip_inner(input, true, true)
 }
 
 #[proc_macro]
 pub fn ip_dump(input: TokenStream) -> TokenStream {
-    ip_inner(input, true)
+    ip_inner(input, true, false)
 }
 
-fn ip_inner(input: TokenStream, is_dump: bool) -> TokenStream {
+fn ip_inner(input: TokenStream, is_dump: bool, is_one: bool) -> TokenStream {
     let input = parse_macro_input!(input as FmtArgs);
 
     let cmd = input.fmt.value();
@@ -112,7 +118,7 @@ fn ip_inner(input: TokenStream, is_dump: bool) -> TokenStream {
     };
 
     let sock = input.sock.as_ref().map(ToTokens::to_token_stream);
-    let res = command.runner(sock, is_dump, toks);
+    let res = command.runner(sock, is_dump, is_one, toks);
 
     let mut res: syn::Block = syn::parse2(quote! {{ #res }}).unwrap();
 

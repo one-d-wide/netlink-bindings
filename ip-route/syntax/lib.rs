@@ -156,6 +156,7 @@ impl Command {
         &self,
         sock: Option<TokenStream>,
         is_dump: bool,
+        is_one: bool,
         toks: TokenStream,
     ) -> TokenStream {
         let comm = self.prefix.split(" ").next().unwrap();
@@ -164,8 +165,15 @@ impl Command {
             return quote! {{ #toks }};
         };
 
+        assert!(!is_one || is_dump);
+
         if comm.starts_with("iptables") || comm.starts_with("ip6tables") {
-            if is_dump {
+            if is_one {
+                quote! {{
+                    let req = { #toks };
+                    (#sock).request_one(&req)
+                }}
+            } else if is_dump {
                 quote! {{
                     let req = { #toks };
                     (#sock).request(&req)
@@ -178,7 +186,12 @@ impl Command {
                 }}
             }
         } else {
-            if is_dump {
+            if is_one {
+                quote! {{
+                    let req = { #toks };
+                    (#sock).request_one(&req)
+                }}
+            } else if is_dump {
                 quote! {{
                     let req = { #toks };
                     (#sock).request(&req)
@@ -186,7 +199,7 @@ impl Command {
             } else {
                 quote! {{
                     let req = { #toks };
-                    (#sock).request(&req).map_err(|e| e.into()).and_then(|mut r| r.recv_ack())
+                    (#sock).request_ack(&req)
                 }}
             }
         }

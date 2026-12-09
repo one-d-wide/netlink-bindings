@@ -2,7 +2,7 @@
 #![cfg_attr(not(proc_macro), doc = include_str!("../README.md"))]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-pub use ip_route_proc_macro::{ip, ip_dump};
+pub use ip_route_proc_macro::{ip, ip_dump, ip_one};
 
 pub mod utils;
 
