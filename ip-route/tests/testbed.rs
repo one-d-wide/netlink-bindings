@@ -76,7 +76,14 @@ fn filter_message(r: &rl::ReverseLookup) -> bool {
             && utils::IterableChunks::new(&r.buf[4..])
                 .map(|(h, _)| h.r#type)
                 .collect::<Vec<_>>()
-                == &[1 /* table */, 3 /* name */]
+                == &[
+                    1, // table
+                    3, // name
+                    4, // hook
+                    5, // policy
+                    7, // type
+                    8, // counter
+                ]
     {
         return false;
     }
