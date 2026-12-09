@@ -134,7 +134,12 @@ pub fn gen_reverse_lookup(args: &CliArgs, output: &Path) {
             let mut tokens = quote! {
                 #[cfg(feature = #proto)]
                 if let (#request_value, None, #is_dump) = pat {
-                    return Debug::fmt(&#b::#prefix::#request::#request_decoder(buf), fmt);
+                    let res = #b::#prefix::#request::#request_decoder(buf);
+                    if *is_json {
+                        return write!(fmt, "{}", serde_json::to_string_pretty(&res).unwrap());
+                    } else {
+                        return Debug::fmt(&res, fmt);
+                    }
                 }
                 #[cfg(not(feature = #proto))]
                 if let (#request_value, None, #is_dump) = pat {
@@ -142,8 +147,13 @@ pub fn gen_reverse_lookup(args: &CliArgs, output: &Path) {
                 }
 
                 #[cfg(feature = #proto)]
-                if let (#reply_value, Some(#request_value), #is_dump) = pat{
-                    return Debug::fmt(&#b::#prefix::#reply::#reply_decoder(buf), fmt);
+                if let (#reply_value, Some(#request_value), #is_dump) = pat {
+                    let res = #b::#prefix::#reply::#reply_decoder(buf);
+                    if *is_json {
+                        return write!(fmt, "{}", serde_json::to_string_pretty(&res).unwrap());
+                    } else {
+                        return Debug::fmt(&res, fmt);
+                    }
                 }
                 #[cfg(not(feature = #proto))]
                 if let (#reply_value, Some(#request_value), #is_dump) = pat {
@@ -265,10 +275,20 @@ pub fn gen_reverse_lookup(args: &CliArgs, output: &Path) {
 
             variants.extend(quote! {
                 if let (#request_value, None, #is_dump) = pat {
-                    return Debug::fmt(&#b::#prefix::#request::#decoder(buf), fmt);
+                    let res = #b::#prefix::#request::#decoder(buf);
+                    if *is_json {
+                        return write!(fmt, "{}", serde_json::to_string_pretty(&res).unwrap());
+                    } else {
+                        return Debug::fmt(&res, fmt);
+                    }
                 }
                 if let (#reply_value, Some(#request_value), #is_dump) = pat {
-                    return Debug::fmt(&#b::#prefix::#reply::#decoder(buf), fmt);
+                    let res = #b::#prefix::#reply::#decoder(buf);
+                    if *is_json {
+                        return write!(fmt, "{}", serde_json::to_string_pretty(&res).unwrap());
+                    } else {
+                        return Debug::fmt(&res, fmt);
+                    }
                 }
             });
 
@@ -339,6 +359,7 @@ pub fn gen_reverse_lookup(args: &CliArgs, output: &Path) {
             pub is_dump: bool,
             pub buf: Vec<u8>,
             pub last_filter: Cell<Option<usize>>,
+            pub is_json: bool,
         }
 
         #[allow(unused)]
@@ -348,7 +369,7 @@ pub fn gen_reverse_lookup(args: &CliArgs, output: &Path) {
 
         impl Debug for ReverseLookup {
             fn fmt(&self, fmt: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                let Self { proto, value, request_value, is_dump, buf, last_filter, .. } = self;
+                let Self { proto, value, request_value, is_dump, buf, last_filter, is_json, .. } = self;
                 let (proto, value, request_value, is_dump) = (proto.clone(), value.clone(), request_value.clone(), is_dump.clone());
                 let last_filter_val = last_filter.take();
                 match proto {
