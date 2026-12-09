@@ -141,8 +141,18 @@ pub fn gen_cstruct(
     let mut cinner = TokenStream::new();
     let mut cimpl = TokenStream::new();
     let mut debug = TokenStream::new();
+    let mut ser = TokenStream::new();
     for attr in members {
-        gen_cstruct_field(spec, ctx, &mut cinner, &mut cimpl, &mut debug, &mut m, attr);
+        gen_cstruct_field(
+            spec,
+            ctx,
+            &mut cinner,
+            &mut ser,
+            &mut cimpl,
+            &mut debug,
+            &mut m,
+            attr,
+        );
     }
 
     if m.bit_off != 0 {
@@ -190,6 +200,7 @@ pub fn gen_cstruct(
         });
     }
 
+    let members_num = members.len();
     tokens.extend(quote! {
         #[repr(C)]
         pub struct #type_name {
@@ -266,6 +277,18 @@ pub fn gen_cstruct(
             // }
             #cimpl
         }
+
+        impl serde::Serialize for #type_name {
+            fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+            where
+                S: serde::Serializer,
+            {
+                use serde::ser::SerializeStruct;
+                let mut serialize = serializer.serialize_struct(#name, #members_num)?;
+                #ser
+                serialize.end()
+            }
+        }
     });
 
     if !m.derive_debug {
@@ -286,6 +309,7 @@ pub fn gen_cstruct_field(
     spec: &Spec,
     ctx: &mut Context,
     members: &mut TokenStream,
+    members_serialize: &mut TokenStream,
     cimpl: &mut TokenStream,
     debug: &mut TokenStream,
     m: &mut GenImplStruct,
@@ -445,6 +469,10 @@ pub fn gen_cstruct_field(
             }
         });
 
+        members_serialize.extend(quote! {
+            serialize.serialize_field(#name, &self.#getter_name())?;
+        });
+
         return;
     }
 
@@ -478,6 +506,10 @@ pub fn gen_cstruct_field(
                 pub #cname: #rust_type,
             });
 
+            members_serialize.extend(quote! {
+                serialize.serialize_field(#name, &self.#cname)?;
+            });
+
             return;
         }
         AttrType::Pad { len: Some(len) } => {
@@ -501,6 +533,10 @@ pub fn gen_cstruct_field(
                 pub #cname: [u8; #len],
             });
 
+            members_serialize.extend(quote! {
+                serialize.serialize_field(#name, &self.#cname)?;
+            });
+
             return;
         }
         other => todo!("{:?}", other),
@@ -516,6 +552,15 @@ pub fn gen_cstruct_field(
             #docs
             pub #cname: #rust_type,
         });
+        if len <= 4 {
+            members_serialize.extend(quote! {
+                serialize.serialize_field(#name, &self.#cname)?;
+            });
+        } else {
+            members_serialize.extend(quote! {
+                serialize.serialize_field(#name, &{ self.#cname })?;
+            });
+        }
     } else {
         m.derive_debug = false;
         members.extend(quote! {
@@ -531,6 +576,9 @@ pub fn gen_cstruct_field(
             pub fn #setter_name(&mut self, #value_name: #rust_type) {
                 self.#cname_buf = #value_name.#encode_num();
             }
+        });
+        members_serialize.extend(quote! {
+            serialize.serialize_field(#name, &self.#getter_name())?;
         });
     }
 }
