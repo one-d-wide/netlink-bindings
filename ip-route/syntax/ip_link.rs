@@ -43,7 +43,7 @@ command! {
         }
     },
 
-    "ip link add/del/delete/set/change": [FLAGS, LINK_DEVICE, LINK_PROPS, LINK_TYPE.may()]:
+    "ip link add/del/delete/set/change": [FLAGS, LINK.may(), DEVICE, LINK_PROPS, LINK_TYPE.may()]:
     filter_map |desc, tok| => {
         let verb = desc.rsplit(" ").next().unwrap();
         let req = match verb {
@@ -98,7 +98,17 @@ group! {
 }
 
 group! {
-    const LINK_DEVICE;
+    const LINK;
+    "link", name: &str => {
+        attrs = attrs.push_link(::ip_route::utils::get_ifindex_str(name));
+    }
+    "link-index", index: u32 => {
+        attrs = attrs.push_link(index);
+    }
+}
+
+group! {
+    const DEVICE;
     ("dev" | "name"), ifname: &str => {
         if skip_ifi {
             attrs = attrs.push_ifname_bytes(ifname.as_bytes());
@@ -215,6 +225,9 @@ group! {
     }
     "link", name: &str => {
         attrs = attrs.push_link(::ip_route::utils::get_ifindex_str(name));
+    }
+    "link-index", index: u32 => {
+        attrs = attrs.push_link(index);
     }
     "link-netnsid", id: u32 => {
         attrs = attrs.push_link_netnsid(id as i32);
