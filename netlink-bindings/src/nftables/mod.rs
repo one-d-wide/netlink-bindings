@@ -696,6 +696,92 @@ impl XtLogFlag {
         })
     }
 }
+#[doc = "Responses from hook functions.\n"]
+#[doc = "Enum - defines an integer enumeration, with values for each entry incrementing by 1, (e.g. 0, 1, 2, 3)"]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Policy {
+    Drop = 0,
+    Accept = 1,
+    Stolen = 2,
+    Queue = 3,
+    Repeat = 4,
+}
+impl Policy {
+    pub fn from_value(value: u64) -> Option<Self> {
+        Some(match value {
+            0 => Self::Drop,
+            1 => Self::Accept,
+            2 => Self::Stolen,
+            3 => Self::Queue,
+            4 => Self::Repeat,
+            _ => return None,
+        })
+    }
+}
+#[doc = "Enum - defines an integer enumeration, with values for each entry incrementing by 1, (e.g. 0, 1, 2, 3)"]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum InetHook {
+    #[doc = "After promisc drops, checksum checks.\n"]
+    PreRouting = 0,
+    #[doc = "If the packet is destined for this box.\n"]
+    LocalIn = 1,
+    #[doc = "If the packet is destined for another interface.\n"]
+    Forward = 2,
+    #[doc = "Packets coming from a local process.\n"]
+    LocalOut = 3,
+    #[doc = "Packets about to hit the wire.\n"]
+    PostRouting = 4,
+}
+impl InetHook {
+    pub fn from_value(value: u64) -> Option<Self> {
+        Some(match value {
+            0 => Self::PreRouting,
+            1 => Self::LocalIn,
+            2 => Self::Forward,
+            3 => Self::LocalOut,
+            4 => Self::PostRouting,
+            _ => return None,
+        })
+    }
+}
+#[doc = "Responses from hook functions.\n"]
+#[doc = "Enum - defines an integer enumeration, with values for each entry incrementing by 1, (e.g. 0, 1, 2, 3)"]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum InetHookPrio {
+    RawBeforeDefrag = -450,
+    ConntrackDefrag = -400,
+    Raw = -300,
+    SelinuxFirst = -225,
+    Conntrack = -200,
+    Mangle = -150,
+    NatDst = -100,
+    Filter = 0,
+    Security = 50,
+    NatSrc = 100,
+    SelinuxLast = 225,
+    ConntrackHelper = 300,
+    ConntrackConfirm = 2147483647,
+}
+impl InetHookPrio {
+    pub fn from_value(value: i64) -> Option<Self> {
+        Some(match value {
+            n if n == -450 => Self::RawBeforeDefrag,
+            n if n == -400 => Self::ConntrackDefrag,
+            n if n == -300 => Self::Raw,
+            n if n == -225 => Self::SelinuxFirst,
+            n if n == -200 => Self::Conntrack,
+            n if n == -150 => Self::Mangle,
+            n if n == -100 => Self::NatDst,
+            0 => Self::Filter,
+            50 => Self::Security,
+            100 => Self::NatSrc,
+            225 => Self::SelinuxLast,
+            300 => Self::ConntrackHelper,
+            2147483647 => Self::ConntrackConfirm,
+            _ => return None,
+        })
+    }
+}
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(C)]
 pub struct Nfgenmsg {
@@ -20240,6 +20326,17 @@ impl<'a> Chained<'a> {
         self.last_kind = None;
         request.writeback = Some(&mut self.last_kind);
         request
+    }
+    pub fn update_seq(&mut self, first_seq: u32) -> &mut Self {
+        self.update_header();
+        self.first_seq = first_seq;
+        let mut i = first_seq;
+        for (h, _) in IterableMessagesMut::new(self.buf_mut()) {
+            h.seq = i;
+            i = i.wrapping_add(1);
+        }
+        assert_eq!(first_seq, i.wrapping_sub(self.lookups.len() as u32));
+        self
     }
     pub fn with_request<R: NetlinkRequest + ?Sized>(&mut self, request: &R) -> &mut Self {
         self.update_header();
