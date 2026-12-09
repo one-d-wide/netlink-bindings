@@ -17,13 +17,13 @@ require more work.
 
 ## Usage
 
-Ip-route takes care of correctly encoding the request, while leaving the reply
+Ip-route takes care of correctly encoding requests, leaving replies
 fully readable using the normal decoding functionality of neltink-bindings. It
 works as a `format!()`-like proc-macro.
 
-`ip!()` macro has 2 forms: provided with a socket, it will execute a request
-right away; omit it, and it'll return a `Request` struct, useful to encode
-additional attributes not present in the CLI.
+`ip!()` macro has 2 forms: it will execute a request right away, provided with
+a socket; or return a `Request` struct, without one. The latter method allows
+encoding additional attributes not present in the CLI.
 
 ```rust
 use ip_route::{ip, ip_dump, ip_one};
@@ -70,11 +70,11 @@ ip-route = "0.3"
 ## Compatibility
 
 Ip-route already supports common options of `ip address`, `ip link`, `ip
-route`, `ip rule`, and `iptables`. These currently exclude things like: encap
-and nexthop for `ip route`, each possible kind of trailing type attributes in
-`ip link`, only bridge attrs are currently supported. If you're looking for a
-specific option, you can grep the source files to see whether it's currently
-supported.
+route`, `ip rule`, and `iptables`. These currently don't include things like:
+`encap` and `nexthop` options in `ip route`; and each possible `type` option in
+`ip link`, only supporting `bridge` and `vlan` as of now. If you're looking for
+a specific option, you can grep the source files to see whether it's currently
+implemented.
 
 `ip!()` macro takes a command and encodes a single request ready to be sent to
 the kernel and that's it. Any replies are best delegated to the user as any
@@ -84,8 +84,8 @@ iproute2-like subcommands, as they work in a similar way.
 
 Hence, it's easy to verify that ip-route produces the same message as `ip`
 given the same command. This's exactly what happens in [`./tests`](./tests),
-accomplished using reverse-lookup tool to intercept the messages once from `ip`
-command and once from the test itself.
+accomplished using reverse-lookup tool to intercept the messages: once from
+`ip` command and once from the test itself.
 
 Ensuring that tests cover all the options is hard. One way attempted was to use
 `ip route help` output to produce a comprehensive set of commands invoking all

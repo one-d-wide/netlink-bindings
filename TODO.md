@@ -7,6 +7,8 @@ netlink encoding.
 simply skipping attributes based only on their type number.
 - Repeating `Op*` types could probably be de-duplicated using `type A = B;`.
 Here `A` can still have its own doc comment.
+- Rethink ergonomics of `Chained` request type. Having `ChainedFinal` as a
+separate type is annoying and error-prone.
 
 
 - Testing (for each sensible netlink family and for parsing primitives).

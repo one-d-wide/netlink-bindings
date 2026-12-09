@@ -27,7 +27,7 @@ fast and supporting all properties of all sensible Netlink families.
 
 ## Support status
 
-All [upstream specifications][list-of-specs] are supported as of Linux 7.3.
+All [upstream specifications][list-of-specs] are supported as of Linux 7.4.
 
 - ✅ supported, has tests:
 [conntrack](./netlink-socket/examples/conntrack.rs),
@@ -209,6 +209,8 @@ configure wireguard interface.
 entries.
 - [conntrack](./netlink-socket/examples/conntrack.rs) - Dump tracked network
 connections, similar to `conntrack -L`.
+- [drbd-status](./netlink-socket/examples/drbd2-status.rs) - List the DRBD
+resources of this node with their devices and connections.
 - [extack](./netlink-socket/examples/extack.rs) - Showcase handing of extended
 ack attributes in error reporting.
 - [netns-id](./netlink-socket/examples/netns-id.rs) - List, get, and set
