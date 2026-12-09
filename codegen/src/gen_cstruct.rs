@@ -1,5 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
+use std::collections::BTreeSet;
 use syn::Ident;
 
 use crate::{
@@ -142,12 +143,18 @@ pub fn gen_cstruct(
     let mut cimpl = TokenStream::new();
     let mut debug = TokenStream::new();
     let mut ser = TokenStream::new();
+    let mut de_seq = TokenStream::new();
+    let mut de_map = TokenStream::new();
+    let mut de_fields = BTreeSet::new();
     for attr in members {
         gen_cstruct_field(
             spec,
             ctx,
             &mut cinner,
             &mut ser,
+            &mut de_seq,
+            &mut de_map,
+            &mut de_fields,
             &mut cimpl,
             &mut debug,
             &mut m,
@@ -289,6 +296,51 @@ pub fn gen_cstruct(
                 serialize.end()
             }
         }
+
+        impl #type_name {
+            const FIELDS: &[&str] = &[#(#de_fields),*];
+        }
+
+        impl<'de> Visitor<'de> for #type_name {
+            type Value = Self;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str(#name_str)
+            }
+
+            fn visit_seq<V>(mut self, mut seq: V) -> Result<Self::Value, V::Error>
+            where
+                V: serde::de::SeqAccess<'de>,
+            {
+                use serde::de;
+                let mut counter = 0;
+                #de_seq
+                Ok(self)
+            }
+
+            fn visit_map<M>(mut self, mut access: M) -> Result<Self::Value, M::Error>
+            where
+                M: MapAccess<'de>,
+            {
+                while let Some(key) = access.next_key()? {
+                    match key {
+                        #de_map
+                        _ => return Err(serde::de::Error::unknown_field(key, Self::FIELDS)),
+                    }
+                }
+
+                Ok(self)
+            }
+        }
+
+        impl<'de> Deserialize<'de> for #type_name {
+            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+            where
+                D: Deserializer<'de>,
+            {
+                deserializer.deserialize_struct(#name_str, Self::FIELDS, Self::new())
+            }
+        }
     });
 
     if !m.derive_debug {
@@ -310,6 +362,9 @@ pub fn gen_cstruct_field(
     ctx: &mut Context,
     members: &mut TokenStream,
     members_serialize: &mut TokenStream,
+    members_de_seq: &mut TokenStream,
+    members_de_map: &mut TokenStream,
+    members_de_fields: &mut BTreeSet<String>,
     cimpl: &mut TokenStream,
     debug: &mut TokenStream,
     m: &mut GenImplStruct,
@@ -510,6 +565,18 @@ pub fn gen_cstruct_field(
                 serialize.serialize_field(#name, &self.#cname)?;
             });
 
+            members_de_fields.insert(name.clone());
+            members_de_map.extend(quote! {
+                #name => self.#cname = access.next_value()?,
+            });
+            members_de_seq.extend(quote! {
+                let Some(val) = seq.next_element()? else {
+                    return Err(de::Error::invalid_length(counter, &self));
+                };
+                self.#cname = val;
+                counter += 1;
+            });
+
             return;
         }
         AttrType::Pad { len: Some(len) } => {
@@ -537,6 +604,18 @@ pub fn gen_cstruct_field(
                 serialize.serialize_field(#name, &self.#cname)?;
             });
 
+            members_de_fields.insert(name.clone());
+            members_de_map.extend(quote! {
+                #name => self.#cname = access.next_value()?,
+            });
+            members_de_seq.extend(quote! {
+                let Some(val) = seq.next_element()? else {
+                    return Err(de::Error::invalid_length(counter, &self));
+                };
+                self.#cname = val;
+                counter += 1;
+            });
+
             return;
         }
         other => todo!("{:?}", other),
@@ -561,6 +640,18 @@ pub fn gen_cstruct_field(
                 serialize.serialize_field(#name, &{ self.#cname })?;
             });
         }
+
+        members_de_fields.insert(name.clone());
+        members_de_map.extend(quote! {
+            #name => self.#cname = access.next_value()?,
+        });
+        members_de_seq.extend(quote! {
+            let Some(val) = seq.next_element()? else {
+                return Err(de::Error::invalid_length(counter, &self));
+            };
+            self.#cname = val;
+            counter += 1;
+        });
     } else {
         m.derive_debug = false;
         members.extend(quote! {
@@ -579,6 +670,18 @@ pub fn gen_cstruct_field(
         });
         members_serialize.extend(quote! {
             serialize.serialize_field(#name, &self.#getter_name())?;
+        });
+
+        members_de_fields.insert(name.clone());
+        members_de_map.extend(quote! {
+            #name => self.#setter_name(access.next_value()?),
+        });
+        members_de_seq.extend(quote! {
+            let Some(val) = seq.next_element()? else {
+                return Err(de::Error::invalid_length(counter, &self));
+            };
+            self.#setter_name(val);
+            counter += 1;
         });
     }
 }

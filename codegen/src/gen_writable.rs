@@ -1,4 +1,7 @@
-use std::{collections::HashSet, ffi::CString};
+use std::{
+    collections::{BTreeSet, HashSet},
+    ffi::CString,
+};
 
 use proc_macro2::{Literal, TokenStream};
 use quote::{format_ident, quote, ToTokens};
@@ -95,6 +98,7 @@ pub fn gen_writable_attrset(
     needs_value: bool,
 ) {
     let type_name = writable_type(&set.name);
+    let type_name_str = type_name.to_string();
 
     let end = format_ident!("end_nested");
 
@@ -166,6 +170,8 @@ pub fn gen_writable_attrset(
         }
     };
 
+    let mut de_fields = BTreeSet::new();
+    let mut de = TokenStream::new();
     let mut impls = TokenStream::new();
     impls.extend(quote! {
         #new_impl
@@ -194,6 +200,8 @@ pub fn gen_writable_attrset(
         if let AttrType::Unused = &next.r#type {
             continue;
         }
+
+        let name_str = kebab_to_type(&next.name);
 
         doc_attr(ctx, next, |doc| impls.extend(quote!(#[doc = #doc])));
 
@@ -322,6 +330,13 @@ pub fn gen_writable_attrset(
                 }
             });
 
+            de_fields.insert(name_str.clone());
+            de.extend(quote! {
+                #name_str => {
+                    self = access.next_value_seed(self.#func())?.end_array();
+                }
+            });
+
             continue;
         }
 
@@ -334,6 +349,13 @@ pub fn gen_writable_attrset(
                     let header_offset = push_nested_header(self.as_vec_mut(), #id);
 
                     #nested_type { prev: Some(self), header_offset: Some(header_offset) }
+                }
+            });
+
+            de_fields.insert(name_str.clone());
+            de.extend(quote! {
+                #name_str => {
+                    self = access.next_value_seed(self.#func())?.end_nested();
                 }
             });
 
@@ -385,6 +407,20 @@ pub fn gen_writable_attrset(
                     self
                 }
             });
+
+            de_fields.insert(name_str.clone());
+            de.extend(quote! {
+                #name_str => {
+                    self = self.#func_bytes(&access.next_value::<Vec<u8>>()?);
+                }
+            });
+        } else {
+            de_fields.insert(name_str.clone());
+            de.extend(quote! {
+                #name_str => {
+                    self = self.#func(access.next_value()?);
+                }
+            });
         }
     }
 
@@ -399,6 +435,57 @@ pub fn gen_writable_attrset(
                         finalize_nested_header(prev.as_vec_mut(), *header_offset);
                     }
                 }
+            }
+        }
+
+        impl<Prev: Pusher> #type_name<Prev> {
+            const FIELDS: &[&str] = &[#(#de_fields),*];
+        }
+
+        impl<'de, P: Pusher> DeserializeSeed<'de> for #type_name<P>
+        {
+            type Value = Self;
+            fn deserialize<D>(self, deserializer: D) -> Result<Self, D::Error>
+            where
+                D: Deserializer<'de>,
+            {
+                deserializer.deserialize_map(self)
+            }
+        }
+
+        impl<'de, P> Deserialize<'de> for #type_name<P>
+            where P: Pusher + Default
+        {
+            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+            where
+                D: Deserializer<'de>,
+            {
+                deserializer.deserialize_map(Self::new(P::default()))
+            }
+        }
+
+        impl<'de, P> Visitor<'de> for #type_name<P>
+        where
+            P: Pusher,
+        {
+            type Value = Self;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str(#type_name_str)
+            }
+
+            fn visit_map<M>(mut self, mut access: M) -> Result<Self::Value, M::Error>
+            where
+                M: MapAccess<'de>,
+            {
+                while let Some(key) = access.next_key()? {
+                    match key {
+                        #de
+                        _ => return Err(serde::de::Error::unknown_field(key, Self::FIELDS)),
+                    }
+                }
+
+                Ok(self)
             }
         }
     });
@@ -522,8 +609,10 @@ pub fn gen_writable_index_array(
     spec: &Spec,
     sub_type: &IndexedArrayType,
 ) -> Ident {
+    let mut de = TokenStream::new();
     let mut impls = TokenStream::new();
     let array_type = writable_array_type(spec, sub_type);
+    let array_type_str = array_type.to_string();
 
     match sub_type {
         IndexedArrayType::Plain { attr } => {
@@ -551,6 +640,12 @@ pub fn gen_writable_index_array(
                     self
                 }
             });
+
+            de.extend(quote! {
+                while let Some(val) = seq.next_element()? {
+                    self = self.entry(val);
+                }
+            });
         }
         IndexedArrayType::Nest { nested_attributes } => {
             let next_type = writable_type(nested_attributes);
@@ -561,6 +656,21 @@ pub fn gen_writable_index_array(
                     self.counter += 1;
                     let header_offset = push_nested_header(self.as_vec_mut(), index);
                     #next_type { prev: Some(self), header_offset: Some(header_offset) }
+                }
+            });
+
+            de.extend(quote! {
+                // seq.next_element_seed() may return None, consuming the provided encoder
+                let mut buf = Vec::new();
+                loop {
+                    buf.clear();
+                    let Some(val) = seq.next_element_seed(#next_type::new(&mut buf))? else {
+                        break;
+                    };
+                    let mut attrs = self.entry_nested();
+                    attrs.as_vec_mut().extend_from_slice(val.as_vec());
+                    self = attrs.end_nested();
+
                 }
             });
         }
@@ -608,6 +718,48 @@ pub fn gen_writable_index_array(
                         finalize_nested_header(prev.as_vec_mut(), *header_offset);
                     }
                 }
+            }
+        }
+
+        impl<'de, P> Visitor<'de> for #array_type<P>
+        where
+            P: Pusher,
+        {
+            type Value = Self;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str(#array_type_str)
+            }
+
+            fn visit_seq<A>(mut self, mut seq: A) -> Result<Self::Value, A::Error>
+            where
+                A: SeqAccess<'de>,
+            {
+                #de
+                Ok(self)
+            }
+        }
+
+        impl<'de, P: Pusher> DeserializeSeed<'de> for #array_type<P>
+        {
+            type Value = Self;
+
+            fn deserialize<D>(self, deserializer: D) -> Result<Self, D::Error>
+            where
+                D: Deserializer<'de>,
+            {
+                deserializer.deserialize_seq(self)
+            }
+        }
+
+        impl<'de, P> Deserialize<'de> for #array_type<P>
+            where P: Pusher + Default
+        {
+            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+            where
+                D: Deserializer<'de>,
+            {
+                deserializer.deserialize_seq(Self::new(P::default()))
             }
         }
     });

@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use syn::Ident;
 
 use crate::{
@@ -43,6 +43,8 @@ pub fn gen_iterable_attrs(
     let mut selectors_init = quote!();
     let mut selectors_save = quote!();
 
+    let mut fields = BTreeSet::<String>::new();
+
     let mut id: u16 = 0;
     for next in &set.attributes {
         id += 1;
@@ -73,6 +75,8 @@ pub fn gen_iterable_attrs(
                     map.serialize_value(&val)?;
                 },
             });
+
+            fields.insert(name_str.clone());
         };
 
         match &next.r#type {
