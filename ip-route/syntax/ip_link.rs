@@ -276,7 +276,7 @@ group! {
 }
 
 mod bridge;
-use bridge::TYPE_BRIDGE;
+mod vlan;
 
 group! {
     const LINK_TYPE_INNER;
@@ -286,7 +286,8 @@ group! {
             .push_kind_bytes(kind.as_bytes())
             .end_nested();
     }
-    "bridge",  &TYPE_BRIDGE => {}
+    "bridge", [bridge::TYPE_BRIDGE] => {}
+    "vlan", [vlan::TYPE_VLAN] => {}
 }
 
 group! {
