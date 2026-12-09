@@ -676,6 +676,18 @@ pub fn gen_request_chained(tokens: &mut TokenStream, requests: &[OpInfo]) {
                 request
             }
 
+            pub fn update_seq(&mut self, first_seq: u32) -> &mut Self {
+                self.update_header();
+                self.first_seq = first_seq;
+                let mut i = first_seq;
+                for (h, _) in IterableMessagesMut::new(self.buf_mut()) {
+                    h.seq = i;
+                    i = i.wrapping_add(1);
+                }
+                assert_eq!(first_seq, i.wrapping_sub(self.lookups.len() as u32));
+                self
+            }
+
             pub fn with_request<R: NetlinkRequest + ?Sized>(&mut self, request: &R) -> &mut Self {
                 self.update_header();
 
