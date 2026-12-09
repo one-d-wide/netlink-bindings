@@ -33,6 +33,24 @@ impl ByteOrder {
     }
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+#[serde(untagged)]
+#[serde(rename_all = "kebab-case")]
+pub enum EnumValue {
+    U64(u64),
+    I64(i64),
+}
+
+impl EnumValue {
+    pub fn as_i128(self) -> i128 {
+        match self {
+            EnumValue::U64(val) => val as i128,
+            EnumValue::I64(val) => val as i128,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 #[serde(untagged)]
@@ -41,7 +59,7 @@ pub enum EnumEntry {
     NameOnly(String),
     Extended {
         name: String,
-        value: Option<u64>,
+        value: Option<EnumValue>,
         doc: Option<String>,
     },
 }
@@ -78,7 +96,7 @@ pub enum DefType {
         /// value-start selects the starting bit, not the shifted value.
         ///
         /// Sparse enumerations are not supported.
-        value_start: Option<u64>,
+        value_start: Option<EnumValue>,
         /// Array of names of the entries for enum and flags.
         entries: Vec<EnumEntry>,
     },
@@ -102,7 +120,7 @@ pub enum DefType {
         /// value-start selects the starting bit, not the shifted value.
         ///
         /// Sparse enumerations are not supported.
-        value_start: Option<u64>,
+        value_start: Option<EnumValue>,
         /// Array of names of the entries for enum and flags.
         entries: Vec<EnumEntry>,
     },
