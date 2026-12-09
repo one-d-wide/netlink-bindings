@@ -190,6 +190,85 @@ definitions:
         name: macdecode
         doc: Decode MAC header
 
+  -
+    name: policy
+    type: enum
+    header: linux/netfilter.h
+    doc: Responses from hook functions.
+    entries:
+      - drop
+      - accept
+      - stolen
+      - queue
+      - repeat
+
+  -
+    name: inet-hook
+    type: enum
+    header: linux/netfilter.h
+    entries:
+      -
+        name: pre-routing
+        doc: After promisc drops, checksum checks.
+      -
+        name: local-in
+        doc: If the packet is destined for this box.
+      -
+        name: forward
+        doc: If the packet is destined for another interface.
+      -
+        name: local-out
+        doc: Packets coming from a local process.
+      -
+        name: post-routing
+        doc: Packets about to hit the wire.
+
+  -
+    name: inet-hook-prio
+    type: enum
+    header: linux/netfilter_ipv4.h
+    doc: Responses from hook functions.
+    entries:
+      -
+        name: raw-before-defrag
+        value: -450
+      -
+        name: conntrack-defrag
+        value: -400
+      -
+        name: raw
+        value: -300
+      -
+        name: selinux-first
+        value: -225
+      -
+        name: conntrack
+        value: -200
+      -
+        name: mangle
+        value: -150
+      -
+        name: nat-dst
+        value: -100
+      -
+        name: filter
+        value: 0
+      -
+        name: security
+        value: 50
+      -
+        name: nat-src
+        value: 100
+      -
+        name: selinux-last
+        value: 225
+      -
+        name: conntrack-helper
+        value: 300
+      -
+        name: conntrack-confirm
+        value: 0x7fffffff
+
 attribute-sets:
   -
     name: expr-target-attrs
