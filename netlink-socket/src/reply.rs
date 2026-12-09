@@ -88,33 +88,39 @@ impl NetlinkReplyInner {
                 };
                 let code = utils::parse_i32(code).unwrap();
 
-                let mut request_bounds = (0, 0);
-                if code != 0 && header.r#type & libc::NLMSG_ERROR as u16 != 0 {
+                let request_bounds;
+                if header.r#type == libc::NLMSG_ERROR as u16 {
                     let Some(echo_header) = packet.get(20..(20 + Nlmsghdr::len())) else {
                         return Err(too_short_err());
                     };
 
-                    if header.flags & libc::NLM_F_CAPPED as u16 == 0 {
-                        let start = Nlmsghdr::from_slice(echo_header).len;
-                        if packet.len() < 20 + start as usize {
+                    let echo_body = 20 + Nlmsghdr::len() as u32;
+
+                    if code != 0 && header.flags & libc::NLM_F_CAPPED as u16 == 0 {
+                        let echo_len = Nlmsghdr::from_slice(echo_header).len;
+                        if packet.len() < 20 + echo_len as usize {
                             return Err(too_short_err());
                         }
 
-                        request_bounds.0 += 20 + Nlmsghdr::len() as u32;
-                        request_bounds.1 += 20 + start;
+                        request_bounds = (echo_body, 20 + echo_len);
                     } else {
-                        request_bounds.0 += 20 + Nlmsghdr::len() as u32;
-                        request_bounds.1 += 20 + Nlmsghdr::len() as u32;
+                        request_bounds = (echo_body, echo_body)
                     }
-                };
+                } else if header.r#type == libc::NLMSG_DONE as u16 {
+                    request_bounds = (20, 20);
+                } else {
+                    unreachable!();
+                }
 
-                let mut ext_ack_bounds = (0, 0);
+                let ext_ack_bounds;
                 if header.flags & libc::NLM_F_ACK_TLVS as u16 != 0 {
                     ext_ack_bounds = (
                         utils::align_up(request_bounds.1 as usize, utils::NLA_ALIGNTO)
                             .min(self.buf_offset) as u32,
                         self.buf_offset as u32,
                     );
+                } else {
+                    ext_ack_bounds = (0, 0);
                 }
 
                 Ok((
