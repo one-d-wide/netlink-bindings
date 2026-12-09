@@ -180,6 +180,9 @@ fn main() {
         });
     }
     tokens.extend(quote! {
+        use std::fmt;
+        use serde::{de::MapAccess, de::SeqAccess, de::Visitor, de::DeserializeSeed, Deserialize, Deserializer, Serialize};
+
         use crate::{
             consts,
             traits::{self, NetlinkRequest, Protocol},

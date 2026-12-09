@@ -119,6 +119,7 @@ pub fn gen_sub(
 
     tokens.extend(quote! {
         #[derive(Debug, Clone)]
+        #[derive(serde::Serialize)]
         pub enum #type_name #type_lt {
             #variants
         }

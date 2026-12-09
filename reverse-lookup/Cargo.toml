@@ -15,6 +15,9 @@ libc = "0.2"
 netlink-bindings = { workspace = true, features = [ "nlctrl" ] }
 netlink-socket2 = { workspace = true }
 
+serde = { version = "1", features = [ "serde_derive" ] }
+serde_json = "1"
+
 argh = { version = "0", default-features = false, features = [ "help" ] }
 
 [features]

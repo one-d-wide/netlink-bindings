@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use syn::Ident;
 
 use crate::{
@@ -34,6 +34,7 @@ pub fn gen_iterable_attrs(
     let mut variants = TokenStream::new();
 
     let mut type_to_str = TokenStream::new();
+    let mut ser = TokenStream::new();
 
     let type_name = &m.type_name;
 
@@ -41,6 +42,8 @@ pub fn gen_iterable_attrs(
     let mut selectors_def = quote!();
     let mut selectors_init = quote!();
     let mut selectors_save = quote!();
+
+    let mut fields = BTreeSet::<String>::new();
 
     let mut id: u16 = 0;
     for next in &set.attributes {
@@ -64,21 +67,31 @@ pub fn gen_iterable_attrs(
                     let Some(val) = res else { break };
                     val
                 }),
-            })
+            });
+
+            ser.extend(quote! {
+                #type_name::#name(val) => {
+                    map.serialize_key(#name_str)?;
+                    map.serialize_value(&val)?;
+                },
+            });
+
+            fields.insert(name_str.clone());
         };
 
         match &next.r#type {
             AttrType::Unused => {}
             AttrType::Flag => {
-                variants.extend(quote! {
-                    #id => #type_name::#name(()),
-                });
+                push(quote! { Some(()) });
             }
             AttrType::SubMessage {
                 sub_message,
                 selector,
             } => {
                 if !gen_sub_message::is_supported(set, next, selector) {
+                    ser.extend(quote! {
+                        #type_name::#name(val) => {},
+                    });
                     continue;
                 }
 
@@ -252,6 +265,25 @@ pub fn gen_iterable_attrs(
                     self.orig_loc,
                     self.buf.as_ptr().wrapping_add(pos) as usize,
                 )))
+            }
+        }
+
+        impl<'a> serde::Serialize for #iter<'a> {
+            fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+            where
+                S: serde::Serializer,
+            {
+                use serde::ser::SerializeMap;
+                #[allow(unused_mut)]
+                let mut map = serializer.serialize_map(Some(self.clone().count()))?;
+
+                for attr in self.clone().flatten() {
+                    match attr {
+                        #ser
+                    }
+                }
+
+                map.end()
             }
         }
     });
@@ -452,6 +484,22 @@ pub fn gen_iterable_array(
                     self.orig_loc,
                     self.buf.as_ptr().wrapping_add(pos) as usize,
                 )))
+            }
+        }
+
+        impl<'a> serde::Serialize for #arr<'a> {
+            fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+            where
+                S: serde::Serializer,
+            {
+                use serde::ser::SerializeSeq;
+                let mut seq = serializer.serialize_seq(Some(self.clone().count()))?;
+
+                for val in self.clone().flatten() {
+                    seq.serialize_element(&val)?;
+                }
+
+                seq.end()
             }
         }
     });

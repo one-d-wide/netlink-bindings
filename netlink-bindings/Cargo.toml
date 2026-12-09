@@ -15,6 +15,9 @@ all-features = true
 name = "wireguard"
 required-features = [ "wireguard", "nlctrl" ]
 
+[dependencies]
+serde = { version = "1", features = [ "derive" ] }
+
 [dev-dependencies]
 libc = "0.2"
 

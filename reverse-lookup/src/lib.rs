@@ -79,6 +79,11 @@ pub struct CliArgs {
     #[argh(usage)]
     pub dump: bool,
 
+    /// print as json
+    #[argh(switch)]
+    #[argh(short = 'j')]
+    pub json: bool,
+
     /// write output to a file
     #[argh(option, arg_name = "path")]
     #[argh(short = 'o')]
@@ -616,6 +621,7 @@ fn read(
                     is_dump,
                     last_filter: Cell::new(last_filter),
                     buf: buf.into(),
+                    is_json: args.json,
                 };
 
                 if let Some(tx) = api.frames_tx.as_ref() {
