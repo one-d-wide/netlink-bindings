@@ -75,8 +75,8 @@ unix-diag.
 
 ```toml
 [dependencies]
-netlink-bindings = { version = "0.3", features = [ "wireguard" ] }
-netlink-socket2 = { version = "0.3", features = [ ] }
+netlink-bindings = { version = "0.4", features = [ "wireguard" ] }
+netlink-socket2 = { version = "0.4", features = [ ] }
 ```
 
 ## Making requests
@@ -424,6 +424,9 @@ separate interfaces for encoding and decoding: a builder pattern-like interface
 for encoding, and an iterator interface for decoding (internally).
 
 ## Contribute
+
+Join our Matrix [room](https://matrix.to/#/#netlink-bindings:matrix.org).
+Come to chat and share your experiences.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for information on how to work with
 this repo, its structure, codegen stuff, etc.

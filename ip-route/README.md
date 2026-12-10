@@ -64,7 +64,7 @@ ip!(sock, "ip link set dev {ifname} mtu {set_mtu:option} [?enable: up :][: down 
 
 ```toml
 [dependencies]
-ip-route = "0.3"
+ip-route = "0.4"
 ```
 
 ## Compatibility
